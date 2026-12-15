@@ -60,6 +60,12 @@ func _spawn_pool() -> void:
 		_pool_3d.append(q)
 
 
+## True when a named sound exists in the cache. Used by tests to prove a sound
+## the gameplay references was actually generated, rather than silently missing.
+func has_sound(sound: String) -> bool:
+	return _cache.has(sound) and _cache[sound] != null
+
+
 func play(sound: String, volume_db: float = 0.0, pitch_shift: float = 0.0) -> void:
 	if not _ready_yet:
 		return
@@ -121,6 +127,9 @@ func _generate_all() -> void:
 	_cache["step_c"] = _step(0.09, 3)
 	_cache["land"] = _step(0.16, 4, true)
 	_cache["slide"] = _slide(0.45)
+	# Jump: a short upward pitch sweep. Distinct from the footstep set so the
+	# player can tell jumping apart from running without looking.
+	_cache["jump"] = _sweep(0.16, 380.0, 720.0, 0.20)
 
 	# --- Interface ---------------------------------------------------------
 	_cache["ui_hover"] = _blip(0.035, 720.0, 0.10)

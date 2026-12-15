@@ -381,12 +381,19 @@ func tick(delta: float) -> void:
 	if player and player.sprinting:
 		pos += Vector3(-0.045, -0.045, 0.05)
 		pos.z += 0.02
+	# Sliding drops the weapon low and angles it, so the silhouette matches what
+	# the body is actually doing. Without this the gun stayed at eye level while
+	# the camera sank, which read as the weapon floating.
+	var slide_k := 0.0
+	if player and player.sliding:
+		slide_k = clampf(player.move_intensity * 1.5, 0.0, 1.0)
+		pos += Vector3(0.012, -0.055, 0.03) * slide_k
 
 	_root.position = pos
 	_root.rotation = Vector3(
 		_recoil * 3.3 + _sway.y * 1.6 - reload_tilt,
 		_sway.x * 2.2 + (0.055 if player and player.sprinting else 0.0),
-		(0.035 if player and player.sprinting else 0.0) + _sway.x * 1.2,
+		(0.035 if player and player.sprinting else 0.0) + _sway.x * 1.2 - 0.16 * slide_k,
 	)
 	# Idle breathing so the gun is never perfectly static.
 	_root.position.y += sin(Time.get_ticks_msec() * 0.0016) * 0.0022

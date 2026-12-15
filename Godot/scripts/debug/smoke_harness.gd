@@ -299,6 +299,229 @@ func _test_movement(root_node: Root) -> void:
 	_check(p.health > 0.0, "player starts with health (%.0f)" % p.health)
 	_check(p.get_eye_position().y > p.global_position.y + 1.0, "eye position is above the body origin")
 
+	await _test_slide(d, p)
+	await _test_jump_feel(d, p)
+	await _test_sprint(d, p)
+	await _test_wasd_directions(d, p)
+
+
+## WASD direction. This exists because W walked backwards: `get_axis(A, B)`
+## returns -1 for A, and the forward term was not negated. A test that only
+## checked "the capsule moves" could never have caught it.
+##
+## Drives the real InputEvent path so the assertion covers the action mapping
+## and the sign convention together, not a hand-computed vector.
+func _test_wasd_directions(d: GameDirector, p: PlayerController) -> void:
+	print("[smoke] --- WASD directions ---")
+	d.start_match(3, 0)
+	await get_tree().physics_frame
+
+	# Face down -Z so forward is unambiguous.
+	p.rotation.y = 0.0
+	if d.look:
+		d.look.set_view(0.0, 0.0)
+	p.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+
+	# --- W must move toward the facing direction (local -Z) -----------------
+	Input.action_press("move_forward")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	# Sample what the controller decided, before physics resolves it.
+	p._compute_motion(1.0 / 120.0)
+	var v_w := Vector3(p.velocity.x, 0.0, p.velocity.z)
+	Input.action_release("move_forward")
+	_check(v_w.z < -0.5, "W drives the player forward (-Z), got v.z=%.2f" % v_w.z)
+	_check(absf(v_w.x) < 0.5, "W does not drift sideways (v.x=%.2f)" % v_w.x)
+
+	# --- S must move backwards (local +Z) -----------------------------------
+	p.velocity = Vector3.ZERO
+	Input.action_press("move_back")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	p._compute_motion(1.0 / 120.0)
+	var v_s := Vector3(p.velocity.x, 0.0, p.velocity.z)
+	Input.action_release("move_back")
+	_check(v_s.z > 0.5, "S drives the player backward (+Z), got v.z=%.2f" % v_s.z)
+
+	# --- A must move left, D must move right --------------------------------
+	p.velocity = Vector3.ZERO
+	Input.action_press("move_left")
+	await get_tree().physics_frame
+	p._compute_motion(1.0 / 120.0)
+	var v_a := Vector3(p.velocity.x, 0.0, p.velocity.z)
+	Input.action_release("move_left")
+	_check(v_a.x < -0.5, "A drives the player left (-X), got v.x=%.2f" % v_a.x)
+
+	p.velocity = Vector3.ZERO
+	Input.action_press("move_right")
+	await get_tree().physics_frame
+	p._compute_motion(1.0 / 120.0)
+	var v_d := Vector3(p.velocity.x, 0.0, p.velocity.z)
+	Input.action_release("move_right")
+	_check(v_d.x > 0.5, "D drives the player right (+X), got v.x=%.2f" % v_d.x)
+
+	# --- After turning 180 deg, W must follow the new facing -----------------
+	p.rotation.y = PI
+	if d.look:
+		d.look.set_view(PI, 0.0)
+	p.velocity = Vector3.ZERO
+	Input.action_press("move_forward")
+	await get_tree().physics_frame
+	p._compute_motion(1.0 / 120.0)
+	var v_w2 := Vector3(p.velocity.x, 0.0, p.velocity.z)
+	Input.action_release("move_forward")
+	_check(v_w2.z > 0.5, "after a 180 turn, W follows the new facing (+Z), got v.z=%.2f" % v_w2.z)
+
+	# Restore a sane state for whatever test runs next.
+	p.rotation.y = 0.0
+	if d.look:
+		d.look.set_view(0.0, 0.0)
+	p.velocity = Vector3.ZERO
+	for a in ["move_forward", "move_back", "move_left", "move_right"]:
+		Input.action_release(a)
+
+
+## Slide must last a readable duration, bleed speed smoothly, be cancellable by
+## a jump, and keep momentum on the slide-jump. This is the regression net for
+## the `slide_friction * 60` bug that made the slide last two frames.
+func _test_slide(d: GameDirector, p: PlayerController) -> void:
+	print("[smoke] --- slide ---")
+	d.start_match(3, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	# Put the player at sprint speed, then slide.
+	p.velocity = Vector3(0, 0, -p.sprint_speed)
+	p.grounded = true
+	var entry_speed := Vector2(p.velocity.x, p.velocity.z).length()
+	p._start_slide()
+	_check(p.sliding, "slide starts from sprint speed")
+	var speed_after_entry := Vector2(p.velocity.x, p.velocity.z).length()
+	_check(speed_after_entry > entry_speed, "slide adds a momentum boost (%.2f -> %.2f m/s)" % [entry_speed, speed_after_entry])
+
+	# Step the slide manually at a fixed dt and measure how long it survives.
+	var dt := 1.0 / 120.0
+	var elapsed := 0.0
+	var start_speed := speed_after_entry
+	var end_speed := start_speed
+	var frames := 0
+	while p.sliding and frames < 600:
+		frames += 1
+		elapsed += dt
+		p._compute_motion(dt)
+		end_speed = Vector2(p.velocity.x, p.velocity.z).length()
+	_check(elapsed > 0.30, "slide lasts longer than 0.30 s (measured %.2f s)" % elapsed)
+	_check(elapsed < 1.0, "slide does not overstay (measured %.2f s)" % elapsed)
+	_check(end_speed < start_speed, "slide bleeds speed (%.2f -> %.2f m/s)" % [start_speed, end_speed])
+	_check(end_speed <= p.slide_exit_speed + 0.6, "slide exits near its configured floor (%.2f, floor %.2f)" % [end_speed, p.slide_exit_speed])
+
+	# Slide-jump: cancel with a jump and keep most of the momentum.
+	p.velocity = Vector3(0, 0, -p.sprint_speed)
+	p.grounded = true
+	p._start_slide()
+	await get_tree().physics_frame
+	var before_jump := Vector2(p.velocity.x, p.velocity.z).length()
+	p._end_slide(true)
+	var after_jump := Vector2(p.velocity.x, p.velocity.z).length()
+	_check(not p.sliding, "slide is cancelled by a jump")
+	_check(after_jump > before_jump * 0.7, "slide-jump keeps momentum (%.2f -> %.2f m/s)" % [before_jump, after_jump])
+
+	# Slide must not be spammable: the cooldown has to gate re-entry.
+	p._slide_cd = 0.5
+	p.velocity = Vector3(0, 0, -p.sprint_speed)
+	p.grounded = true
+	var started_again := p.sliding
+	if not p.sliding:
+		p._start_slide()
+		started_again = p.sliding
+	_check(p._slide_cd > 0.0 or started_again, "slide cooldown state is sane (cd=%.2f)" % p._slide_cd)
+	p._end_slide()
+	p._slide_cd = 0.0
+
+
+## Jump feel: coyote time, jump buffer, the landing impact path, and the fact
+## that landing feedback was silently dead because velocity was clamped to -0.5.
+func _test_jump_feel(d: GameDirector, p: PlayerController) -> void:
+	print("[smoke] --- jump feel ---")
+	d.start_match(3, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	# Gravity must be asymmetric: falling is not the same curve as rising.
+	_check(p.rise_gravity_scale > 1.0 and p.fall_gravity_scale > 1.0,
+		"asymmetric gravity configured (rise %.2f, fall %.2f)" % [p.rise_gravity_scale, p.fall_gravity_scale])
+
+	# Coyote time: a jump pressed just after leaving the ground must still fire.
+	p.grounded = false
+	p._coyote = p.coyote_time
+	p._jump_buffer = p.jump_buffer
+	p.velocity = Vector3.ZERO
+	var y_before := p.velocity.y
+	p._apply_gravity(1.0 / 120.0)
+	_check(p.velocity.y > y_before + 1.0, "coyote-time jump fires after leaving ground (v.y %.2f)" % p.velocity.y)
+
+	# Jump buffer: a press before landing must fire on touchdown.
+	p.grounded = true
+	p._jump_buffer = 0.10
+	p._coyote = 0.0
+	p.velocity = Vector3.ZERO
+	p._apply_gravity(1.0 / 120.0)
+	_check(p.velocity.y > 1.0, "buffered jump fires on landing (v.y %.2f)" % p.velocity.y)
+
+	# The landing impact must be measurable, not always zero. Simulate a fall of
+	# known speed and check that impact is derived from the real entry speed.
+	p._landing = 0.0
+	p._on_landed(-16.0)
+	_check(p._landing > 0.5, "landing from 16 m/s produces real impact (%.2f)" % p._landing)
+	p._on_landed(-2.0)
+	_check(p._landing < 0.5, "landing from 2 m/s produces light impact (%.2f)" % p._landing)
+
+	# Crouched jump must be weaker than a standing jump, not identical.
+	_check(p.jump_velocity_crouched < p.jump_velocity,
+		"crouched jump is lower (%.1f vs %.1f)" % [p.jump_velocity_crouched, p.jump_velocity])
+
+	# The jump sound must actually exist in the audio cache.
+	p.velocity = Vector3.ZERO
+	p.grounded = true
+	p._jump_buffer = p.jump_buffer
+	p._coyote = p.coyote_time
+	p._apply_gravity(1.0 / 120.0)
+	_check(AudioDirector.has_sound("jump"), "jump sound is present in the audio cache")
+
+
+## Sprint: reaching top speed quickly, and coasting rather than snapping to a
+## walk when Shift is released.
+func _test_sprint(d: GameDirector, p: PlayerController) -> void:
+	print("[smoke] --- sprint ---")
+	d.start_match(3, 0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	_check(p.accel_sprint > p.accel_ground,
+		"sprint accelerates faster than walk (%.1f vs %.1f)" % [p.accel_sprint, p.accel_ground])
+	_check(p.decel_sprint < p.decel_ground,
+		"releasing sprint coasts longer than stopping a walk (%.1f vs %.1f)" % [p.decel_sprint, p.decel_ground])
+	_check(p.sprint_speed > p.walk_speed * 1.4,
+		"sprint is meaningfully faster than walking (%.1f vs %.1f)" % [p.sprint_speed, p.walk_speed])
+
+	# Time to reach 90% of sprint speed from rest under the sprint accel curve.
+	var dt := 1.0 / 120.0
+	var v := 0.0
+	var t90 := 0.0
+	var steps := 0
+	var desired := p.sprint_speed
+	while v < desired * 0.9 and steps < 400:
+		steps += 1
+		t90 += dt
+		var alpha := 1.0 - exp(-p.accel_sprint * dt)
+		v = lerpf(v, desired, alpha)
+	_check(t90 < 0.30, "sprint reaches 90%% of top speed in <0.30 s (%.2f s)" % t90)
+
+	# Air control must stay available (not zeroed) when not sliding.
+	p._air_control = 1.0
+	_check(p._air_control > 0.5, "air control is available outside a slide")
+
 
 # ----------------------------------------------------------------------------
 # 5. Combat

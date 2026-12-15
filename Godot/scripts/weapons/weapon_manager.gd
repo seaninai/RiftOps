@@ -222,12 +222,16 @@ func _fire(d: Dictionary) -> void:
 	var any_crit := false
 	var any_kill := false
 	for r: Dictionary in results:
-		if r.has("enemy"):
+		# `has("enemy")` is NOT a hit test: miss results carry the key with a
+		# null value, so has() is true for them too and reading r["critical"]
+		# crashed with "Invalid access to property or key 'critical'". Test the
+		# value, and read every field defensively.
+		var target = r.get("enemy", null)
+		if target != null:
 			any_hit = true
-			if bool(r["critical"]):
+			if bool(r.get("critical", false)):
 				any_crit = true
-			var killed: bool = bool(r.get("killed", false))
-			if killed:
+			if bool(r.get("killed", false)):
 				any_kill = true
 		else:
 			on_impact.call(r["position"], r["normal"], 0)
@@ -281,6 +285,8 @@ func _cast_pellets(origin: Vector3, basis: Basis, spread: float, pellets: int, d
 						"position": from + dir * range_m,
 						"normal": -dir,
 						"enemy": null,
+						"critical": false,
+						"killed": false,
 					})
 				break
 			var collider: Object = hit["collider"]
@@ -334,7 +340,7 @@ func _cast_pellets(origin: Vector3, basis: Basis, spread: float, pellets: int, d
 					continue
 				break
 			else:
-				results.append({"position": point, "normal": normal, "enemy": null})
+				results.append({"position": point, "normal": normal, "enemy": null, "critical": false, "killed": false})
 				# Spark/bullet-hole decals are emitted per pellet; the FX layer
 				# pools them so a shotgun blast cannot allocate.
 				on_impact.call(point, normal, 0 if i > 2 else 1)

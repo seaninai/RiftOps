@@ -20,15 +20,55 @@ signal stance_changed(stance: int)   # 0 stand, 1 crouch, 2 slide
 @export var accel_ground := 26.0
 @export var accel_air := 9.0
 @export var decel_ground := 20.0
+## Sprinting gets its own acceleration so the top speed is reached fast enough to
+## feel decisive, and a lower deceleration so releasing Shift coasts instead of
+## stopping dead. Those two are the whole difference between "a sprint" and
+## "the same walk but faster".
+@export var accel_sprint := 42.0
+@export var decel_sprint := 9.0
 @export var jump_velocity := 7.4
+@export var jump_velocity_crouched := 5.6
 @export var gravity := -20.0
 @export var max_fall_speed := -28.0
-## Slide tuning. Slide preserves the entry speed and bleeds off linearly.
-@export var slide_duration := 0.62
-@export var slide_min_speed := 7.5
-@export var slide_boost := 2.6
-@export var slide_friction := 1.9
-@export var slide_cooldown := 1.1
+
+## Jump feel helpers.
+## Coyote time: you can still jump this long after walking off an edge. Without
+## it, a jump pressed one frame late after leaving a ledge is silently dropped,
+## which players read as "the jump didn't register".
+@export var coyote_time := 0.11
+## Jump buffer: a jump pressed this long before landing fires on touchdown.
+@export var jump_buffer := 0.14
+## Extra gravity while rising and releasing early — this is what makes the arc
+## feel snappy instead of floaty. Applied only when ascending.
+@export var rise_gravity_scale := 1.28
+@export var fall_gravity_scale := 1.12
+
+## Slide tuning.
+##
+## `slide_friction` is in m/s^2, NOT a multiplier. The first version wrote
+## `slide_friction * 60` inside the per-frame update, which produced ~114 m/s^2:
+## an entry speed of 10.4 m/s collapsed below the exit threshold in 0.064 s, so
+## the slide lasted two frames. It is now a plain acceleration.
+##
+## Sizing: entering at sprint speed with the boost gives (10.4 + 1.9) = 12.3 m/s.
+## To stop at 5.4 m/s in ~0.5 s needs (12.3 - 5.4) / 0.5 = 13.8 m/s^2. Measured
+## values are in TESTING.md; a value that produces a slide longer than a second
+## is a bug, not a taste preference.
+@export var slide_duration := 0.60
+## Entry speed floor and the momentum bonus for sliding at full sprint.
+@export var slide_min_speed := 8.2
+@export var slide_boost := 1.9
+@export var slide_friction := 14.0
+## Exit when the slide has bled down to this speed, or when it hits
+## `slide_duration` — whichever comes first.
+@export var slide_exit_speed := 5.4
+@export var slide_cooldown := 0.85
+## How much you can steer a slide. Small on purpose: a slide should commit.
+@export var slide_steer := 0.55
+## Jumping out of a slide keeps this fraction of the slide speed, which is what
+## makes slide-jumping a movement tool rather than a liability.
+@export var slide_jump_speed_keep := 0.86
+@export var slide_camera_tilt := 0.085
 
 # --- Stance ---------------------------------------------------------
 @export_group("Stance")
@@ -70,6 +110,16 @@ var _landing := 0.0            # >0 while the land-impact animation plays
 var _prev_velocity_y := 0.0
 var _step_accum := 0.0
 var _jump_held := false
+var _was_sprinting := false
+
+# --- Jump feel ---------------------------------------------------------
+var _coyote := 0.0            # time left in which a jump still counts as grounded
+var _jump_buffer := 0.0       # time left on a buffered jump press
+var _air_control := 1.0       # 0..1, drops while sliding to commit the slide
+
+# --- Slide presentation -------------------------------------------------
+var _slide_tilt := 0.0        # smoothed camera roll for the slide
+var _slide_lean := 0.0        # viewmodel lean target, read by ViewModel
 
 # --- Recoil ------------------------------------------------------------
 # Recoil is stored as an offset applied to the camera node, not written into the
@@ -166,15 +216,24 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	grounded = is_on_floor()
 
+	# Capture the real impact speed BEFORE gravity clamps it. `_apply_gravity`
+	# floors vertical velocity at -0.5 while grounded, so reading velocity.y after
+	# move_and_slide always gave -0.5 and every landing computed impact 0 — the
+	# landing dip and screen shake never fired. `_prev_velocity_y` is the value
+	# from the previous rigid step, which is the speed actually carried in.
 	if not was_grounded and grounded:
-		_on_landed()
+		_on_landed(_prev_velocity_y)
 	if grounded:
 		_slide_cd = maxf(0.0, _slide_cd - delta)
+		_coyote = coyote_time
+	else:
+		_coyote = maxf(0.0, _coyote - delta)
 
 	_update_eye(delta)
 	_update_footsteps(delta)
 
 	move_intensity = clampf(Vector2(velocity.x, velocity.z).length() / sprint_speed, 0.0, 1.0)
+	_was_sprinting = sprinting
 	_prev_velocity_y = velocity.y
 
 
@@ -289,7 +348,7 @@ func _toggle_crouch() -> void:
 
 
 func _start_slide() -> void:
-	if not grounded:
+	if not grounded or sliding:
 		return
 	var dir := Vector3(velocity.x, 0.0, velocity.z)
 	if dir.length() < 0.5:
@@ -299,15 +358,36 @@ func _start_slide() -> void:
 	_crouch_latched = false
 	_slide_time = slide_duration
 	_slide_cd = slide_cooldown
+	# Entry speed: take whatever speed you have, floor it at slide_min_speed, and
+	# add slide_boost only when entering at sprint speed. That makes sprint-into-
+	# slide the fastest way to move, which is the point of the mechanic.
 	var entering := Vector2(velocity.x, velocity.z).length()
-	velocity.x = _slide_dir.x * maxf(entering, slide_min_speed)
-	velocity.z = _slide_dir.z * maxf(entering, slide_min_speed)
+	var entry := maxf(entering, slide_min_speed)
+	if entering >= sprint_speed * 0.85:
+		entry += slide_boost
+	velocity.x = _slide_dir.x * entry
+	velocity.z = _slide_dir.z * entry
+	# Slide commits: air/walk steering is suppressed for its duration.
+	_air_control = 0.0
+	_jump_buffer = 0.0
 	stance_changed.emit(2)
-	AudioDirector.play("slide", -8.0)
+	AudioDirector.play("slide", -6.0)
 
 
-func _end_slide() -> void:
+func _end_slide(from_jump: bool = false) -> void:
+	if not sliding:
+		return
 	sliding = false
+	_air_control = 1.0
+	# On a normal exit the capsule must be able to stand before the height blend
+	# starts, otherwise the crouch-to-stand transition clips through low ceiling.
+	_slide_time = 0.0
+	if from_jump:
+		# Slide-jump keeps most of the slide speed. Without this the jump would
+		# throw away the whole momentum the slide was spent building.
+		var speed := Vector2(velocity.x, velocity.z).length() * slide_jump_speed_keep
+		velocity.x = _slide_dir.x * speed
+		velocity.z = _slide_dir.z * speed
 
 
 func _compute_motion(delta: float) -> void:
@@ -316,29 +396,38 @@ func _compute_motion(delta: float) -> void:
 		input = input.normalized()
 
 	# Basis from yaw only — aiming up must never send the player skyward.
-	# get_axis("move_forward","move_back") already returns +1 for W, so the
-	# forward component is applied without a sign flip.
+	#
+	# SIGN CONVENTION, and why this is subtle enough to have been a bug:
+	# `Input.get_axis("move_forward", "move_back")` returns -1 for the FIRST
+	# action and +1 for the SECOND. So W (move_forward) gives **-1**, not +1 as
+	# the old comment here claimed. Multiplying `forward * input.y` directly
+	# therefore sent the player BACKWARDS on W. The fix is to negate the
+	# forward term once, which is what `- input.y` does below.
+	# `right` needs no flip: A gives -1 and lands on -X, D gives +1 and lands on
+	# +X, which is correct for a -Z-forward basis.
+	# Both directions are covered by the WASD assertion in the smoke harness,
+	# which drives the real Input path rather than a hand-computed vector.
 	var forward := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 	var right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
-	var wish := (right * input.x + forward * input.y)
+	var wish := (right * input.x + forward * -input.y)
 	if wish.length() > 1.0:
 		wish = wish.normalized()
 
 	if sliding:
-		# Slide overrides steering: keep the entry direction, add a small
-		# influence so the player can carve, and bleed speed off linearly.
-		var carve := input.x * 0.9
+		# Slide physics. Friction is a plain m/s^2 acceleration — the previous
+		# `slide_friction * 60` gave ~114 m/s^2 and killed the slide in two frames.
 		var perp := Vector3(_slide_dir.z, 0.0, -_slide_dir.x)
+		var steer := input.x * slide_steer * delta
+		_slide_dir = (_slide_dir + perp * steer).normalized()
 		var speed := Vector2(velocity.x, velocity.z).length()
-		var new_dir := (_slide_dir + perp * carve * delta).normalized()
-		_slide_dir = new_dir
-		speed = maxf(0.0, speed - slide_friction * 60.0 * delta)
-		if speed < walk_speed * 0.5:
+		speed = maxf(0.0, speed - slide_friction * delta)
+		if speed <= slide_exit_speed:
 			_end_slide()
+			# Fall through to normal movement so the exit frame is not a dead one.
 		else:
-			velocity.x = new_dir.x * speed
-			velocity.z = new_dir.z * speed
-		return
+			velocity.x = _slide_dir.x * speed
+			velocity.z = _slide_dir.z * speed
+			return
 
 	var target_speed := walk_speed
 	if _is_crouching():
@@ -349,18 +438,24 @@ func _compute_motion(delta: float) -> void:
 		target_speed = minf(target_speed, aim_speed)
 	if not grounded:
 		target_speed = air_speed
-	# While airborne, keep whatever horizontal momentum is already there. Full
-	# air control is what lets a jump feel like a commitment rather than a twitch.
 	var desired := wish * target_speed
 
-	var accel := accel_ground if grounded else accel_air
-	if wish.length() < 0.01 and grounded:
-		accel = decel_ground
+	# Sprint gets its own acceleration curve: quick to reach top speed, slow to
+	# bleed it off. Walk keeps the tighter pair so stopping stays crisp.
+	var accel := accel_ground
+	var release := decel_ground
+	if not grounded:
+		accel = accel_air * _air_control
+		release = accel_air * 0.45
 	elif wish.length() < 0.01:
-		accel = accel_air * 0.45
+		accel = release
+	elif sprinting:
+		accel = accel_sprint
+	elif release > 0.0 and _was_sprinting and not sprinting:
+		# Just released sprint: coast instead of snapping to a walk.
+		accel = decel_sprint
 
 	var current := Vector3(velocity.x, 0.0, velocity.z)
-	# Explicit, frame-rate-independent lerp toward the desired velocity.
 	var t := 1.0 - exp(-accel * delta)
 	velocity.x = lerpf(velocity.x, desired.x, t)
 	velocity.z = lerpf(velocity.z, desired.z, t)
@@ -371,32 +466,66 @@ func _compute_motion(delta: float) -> void:
 		velocity.z = lerpf(velocity.z, desired.z, minf(1.0, t * 2.2))
 
 
+## Gravity, jump initiation, jump cut, and coyote/buffer handling. The jump now
+## fires on a buffered press OR within coyote time, and a slide can be cancelled
+## by jumping while keeping its momentum.
 func _apply_gravity(delta: float) -> void:
-	if Input.is_action_just_pressed("jump") and grounded and not _is_crouching() and not sliding:
-		velocity.y = jump_velocity
+	# Buffer: remember a press for a short window so pressing slightly before
+	# landing still fires on touchdown.
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer = jump_buffer
+	else:
+		_jump_buffer = maxf(0.0, _jump_buffer - delta)
+
+	var can_jump := (_coyote > 0.0 or grounded) and _jump_buffer > 0.0
+	if can_jump:
+		var from_slide := sliding
+		if from_slide:
+			_end_slide(true)
+		var v := jump_velocity_crouched if _is_crouching() else jump_velocity
+		velocity.y = v
 		grounded = false
+		_coyote = 0.0
+		_jump_buffer = 0.0
 		_jump_held = true
-		AudioDirector.play("step_a", -12.0, 0.25)
+		AirDirectorJump(from_slide)
 	else:
 		_jump_held = false
 
-	# Variable jump height: releasing early cuts the ascent. Costs nothing
-	# mechanically and adds a large amount of control.
-	if _jump_held and not Input.is_action_pressed("jump") and velocity.y > jump_velocity * 0.45:
-		velocity.y = jump_velocity * 0.45
+	# Variable jump height: releasing early cuts the ascent. Cutting relative to
+	# the *current* speed keeps it consistent whether or not the jump was full.
+	if _jump_held and not Input.is_action_pressed("jump") and velocity.y > 0.0:
+		velocity.y *= 0.52
+		_jump_held = false
 
 	if not grounded:
-		velocity.y = maxf(max_fall_speed, velocity.y + gravity * delta)
+		# Asymmetric gravity: heavier on the way up and slightly heavier on the way
+		# down. This is what makes the arc read as a jump rather than a float.
+		var g := gravity * (rise_gravity_scale if velocity.y > 0.0 else fall_gravity_scale)
+		velocity.y = maxf(max_fall_speed, velocity.y + g * delta)
 	else:
+		# Floor the value but keep the real entry speed available to _on_landed.
 		velocity.y = maxf(velocity.y, -0.5)
 
 
-func _on_landed() -> void:
-	var impact := clampf(-_prev_velocity_y / 20.0, 0.0, 1.0)
+## Sound + feedback for a jump. Split out so slide-jumps get a distinct cue.
+func AirDirectorJump(from_slide: bool) -> void:
+	if from_slide:
+		AudioDirector.play("jump", -8.0, 0.10)
+		EventBus.screen_shake.emit(0.18)
+	else:
+		AudioDirector.play("jump", -10.0, 0.0)
+
+
+func _on_landed(impact_speed: float) -> void:
+	# impact_speed is the vertical speed carried into the contact, captured before
+	# the grounded velocity clamp. The first version read velocity.y after the
+	# clamp, so it was always -0.5 and impact was always 0.
+	var impact := clampf(-impact_speed / 18.0, 0.0, 1.0)
 	_landing = impact
-	AudioDirector.play("land", -6.0 + impact * 4.0, randf_range(-0.08, 0.08))
-	if impact > 0.55:
-		EventBus.screen_shake.emit(impact * 0.55)
+	AudioDirector.play("land", lerpf(-9.0, -1.5, impact), randf_range(-0.06, 0.06))
+	if impact > 0.45:
+		EventBus.screen_shake.emit(impact * 0.6)
 
 
 ## Capsule height blends between stances so the camera does not teleport when
@@ -420,7 +549,16 @@ func _update_eye(delta: float) -> void:
 			bob = sin(phase) * 0.028 * speed_k * GameConfig.view_bob_strength
 			sway = sin(phase * 0.5) * 0.016 * speed_k * GameConfig.view_bob_strength
 		var land_dip := -sin(PI * minf(1.0, _landing)) * 0.09
-		camera.position = Vector3(sway, _eye + bob + land_dip, 0.0)
+		# Slide camera roll and dip, smoothed so entering/exiting a slide never
+		# reads as a twitch. Gives the slide a body feel without moving the aim.
+		var tilt_target := 0.0
+		if sliding:
+			tilt_target = -slide_camera_tilt * clampf(move_intensity * 1.6, 0.0, 1.0)
+		_slide_tilt = lerpf(_slide_tilt, tilt_target, 1.0 - exp(-14.0 * delta))
+		var slide_dip := -0.10 if sliding else 0.0
+		var slide_jitter := sin(Time.get_ticks_msec() * 0.018) * 0.004 if sliding else 0.0
+		camera.position = Vector3(sway, _eye + bob + land_dip + slide_dip + slide_jitter, 0.0)
+		camera.rotation.z = _slide_tilt
 
 
 func _apply_capsule() -> void:
@@ -441,12 +579,14 @@ func _apply_capsule() -> void:
 func _update_footsteps(delta: float) -> void:
 	if not grounded or sliding or move_intensity < 0.28:
 		return
-	var stride := 0.62 if sprinting else 0.78
+	var stride := 0.52 if sprinting else 0.72
 	_step_accum += Vector2(velocity.x, velocity.z).length() * delta
 	if _step_accum >= stride:
 		_step_accum = 0.0
 		var kinds := ["step_a", "step_b", "step_c"]
-		AudioDirector.play(kinds[randi() % 3], -14.0, randf_range(-0.12, 0.12))
+		# Sprinting lands harder: louder, with a bit more variation.
+		var vol := -11.0 if sprinting else -15.0
+		AudioDirector.play(kinds[randi() % 3], vol, randf_range(-0.14, 0.14))
 
 
 # --- Damage ---------------------------------------------------------
