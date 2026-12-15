@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Category": "Games",
+  "Description": "Rift Ops 1.0.0",
+  "Modules": [
+    {
+      "Name": "RiftOps",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}

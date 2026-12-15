@@ -1,0 +1,16 @@
+name: Simulation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile standalone gameplay with sanitizers
+        run: g++ -std=c++11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -ISource/RiftOps Source/RiftOps/RiftSim.cpp Tests/SimTests.cpp -o /tmp/RiftTests
+      - name: Run simulation tests
+        run: /tmp/RiftTests
