@@ -1,3 +1,4 @@
+# Unreal Engine 5 build artifacts (v1.0.0 sources stay tracked)
 Binaries/
 Intermediate/
 Saved/
@@ -11,12 +12,27 @@ DerivedDataCache/
 *.VC.db
 *.user
 *.pdb
-*.exe
-*.obj
-*.log
-.env*
-*.key
-*.pem
 BuildCache/
 Dist/
 Content/Developers/
+
+# Godot 4 — generated and machine-local files
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+*.translation
+
+# Godot export output
+Builds/
+*.pck
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Secrets — never commit credentials.
+.env*
+*.key
+*.pem

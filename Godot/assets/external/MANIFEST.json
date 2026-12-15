@@ -1,0 +1,305 @@
+{
+  "generated": "2026-12-15",
+  "target_project": "D:/game/RiftOpsGodot/Godot (Godot 4.8, 3D FPS)",
+  "policy": "Only CC0 1.0 / public-domain-equivalent assets. No paid, no login-gated, no assets extracted from commercial games.",
+  "note_on_kenney_urls": "kenney.nl serves downloads through short-lived signed links obtained from https://kenney.nl/download-link/{base64 asset id}. The 'source' field records the asset page plus the signed download path prefix that was actually used; signed links contain '?expires=' and are single-use, so re-download via the asset page.",
+  "assets": [
+    {
+      "file": "hdri/passendorf_snow_2k.hdr",
+      "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/passendorf_snow_2k.hdr",
+      "site": "Poly Haven",
+      "license": "CC0 1.0",
+      "author": "Grzegorz Wronkowski",
+      "notes": "2K Radiance .hdr, bright winter afternoon over a snowy field with forest horizon. Asset page: https://polyhaven.com/a/passendorf_snow (files API: https://api.polyhaven.com/files/passendorf_snow). Use: outdoor snow-map skydome / environment lighting."
+    },
+    {
+      "file": "hdri/kloppenheim_06_puresky_2k.hdr",
+      "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloppenheim_06_puresky_2k.hdr",
+      "site": "Poly Haven",
+      "license": "CC0 1.0",
+      "author": "Greg Zaal (original photography), Jarod Guest (sky edits)",
+      "notes": "2K Radiance .hdr, sunset / partly cloudy overcast-toned pure sky. Asset page: https://polyhaven.com/a/kloppenheim_06_puresky. Use: dusk / overcast outdoor lighting for snow maps."
+    },
+    {
+      "file": "hdri/qwantani_dusk_2_puresky_2k.hdr",
+      "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr",
+      "site": "Poly Haven",
+      "license": "CC0 1.0",
+      "author": "Greg Zaal (photography), Jarod Guest (processing)",
+      "notes": "2K Radiance .hdr, clear dusk with sunset glow, pure-sky version. Asset page: https://polyhaven.com/a/qwantani_dusk_2_puresky. Use: dramatic golden-hour release / menu skybox."
+    },
+
+    {
+      "file": "textures/SnowGround/SnowGround_Color.jpg",
+      "source": "https://ambientcg.com/get?file=Snow006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "1024x1024 albedo from ambientCG Snow006 (stomped snow with footprints). Asset page: https://ambientcg.com/a/Snow006. Use: snow terrain ground base color."
+    },
+    {
+      "file": "textures/SnowGround/SnowGround_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=Snow006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL (+Y) normal map for Snow006. Use with SnowGround_Color in Godot StandardMaterial3D (normal_enabled)."
+    },
+    {
+      "file": "textures/SnowGround/SnowGround_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=Snow006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for Snow006; drive roughness_texture."
+    },
+    {
+      "file": "textures/SnowGround/SnowGround_AO.jpg",
+      "source": "https://ambientcg.com/get?file=Snow006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Ambient occlusion map for Snow006; drive ao_texture."
+    },
+
+    {
+      "file": "textures/MetalPlates/MetalPlates_Color.jpg",
+      "source": "https://ambientcg.com/get?file=MetalPlates006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Albedo from ambientCG MetalPlates006. Asset page: https://ambientcg.com/a/MetalPlates006. Use: industrial metal wall cladding."
+    },
+    {
+      "file": "textures/MetalPlates/MetalPlates_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=MetalPlates006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL normal map for MetalPlates006."
+    },
+    {
+      "file": "textures/MetalPlates/MetalPlates_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=MetalPlates006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for MetalPlates006."
+    },
+    {
+      "file": "textures/MetalPlates/MetalPlates_Metalness.jpg",
+      "source": "https://ambientcg.com/get?file=MetalPlates006_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Metalness map for MetalPlates006; drive metallic_texture (Godot needs metallic/metalness channel)."
+    },
+
+    {
+      "file": "textures/RustMetal/RustMetal_Color.jpg",
+      "source": "https://ambientcg.com/get?file=Rust009_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Albedo from ambientCG Rust009. Asset page: https://ambientcg.com/a/Rust009. Use: corroded metal props / rusted bulkheads."
+    },
+    {
+      "file": "textures/RustMetal/RustMetal_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=Rust009_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL normal map for Rust009."
+    },
+    {
+      "file": "textures/RustMetal/RustMetal_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=Rust009_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for Rust009."
+    },
+    {
+      "file": "textures/RustMetal/RustMetal_AO.jpg",
+      "source": "https://ambientcg.com/get?file=Rust009_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Ambient occlusion map for Rust009."
+    },
+
+    {
+      "file": "textures/DiamondPlate/DiamondPlate_Color.jpg",
+      "source": "https://ambientcg.com/get?file=DiamondPlate004_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Albedo from ambientCG DiamondPlate004. Asset page: https://ambientcg.com/a/DiamondPlate004. Use: anti-slip steel catwalks / grate walkways."
+    },
+    {
+      "file": "textures/DiamondPlate/DiamondPlate_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=DiamondPlate004_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL normal map for DiamondPlate004."
+    },
+    {
+      "file": "textures/DiamondPlate/DiamondPlate_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=DiamondPlate004_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for DiamondPlate004."
+    },
+    {
+      "file": "textures/DiamondPlate/DiamondPlate_Metalness.jpg",
+      "source": "https://ambientcg.com/get?file=DiamondPlate004_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Metalness map for DiamondPlate004."
+    },
+
+    {
+      "file": "textures/Concrete/Concrete_Color.jpg",
+      "source": "https://ambientcg.com/get?file=Concrete049_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Albedo from ambientCG Concrete049. Asset page: https://ambientcg.com/a/Concrete049. Use: bunker / concrete wall and floor surfaces."
+    },
+    {
+      "file": "textures/Concrete/Concrete_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=Concrete049_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL normal map for Concrete049."
+    },
+    {
+      "file": "textures/Concrete/Concrete_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=Concrete049_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for Concrete049."
+    },
+    {
+      "file": "textures/Concrete/Concrete_AO.jpg",
+      "source": "https://ambientcg.com/get?file=Concrete049_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Ambient occlusion map for Concrete049."
+    },
+
+    {
+      "file": "textures/Rock/Rock_Color.jpg",
+      "source": "https://ambientcg.com/get?file=Rock064_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Albedo from ambientCG Rock064. Asset page: https://ambientcg.com/a/Rock064. Use: cliff faces and rock cover props."
+    },
+    {
+      "file": "textures/Rock/Rock_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=Rock064_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL normal map for Rock064."
+    },
+    {
+      "file": "textures/Rock/Rock_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=Rock064_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for Rock064."
+    },
+    {
+      "file": "textures/Rock/Rock_AO.jpg",
+      "source": "https://ambientcg.com/get?file=Rock064_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Ambient occlusion map for Rock064."
+    },
+
+    {
+      "file": "textures/Tiles/Tiles_Color.jpg",
+      "source": "https://ambientcg.com/get?file=Tiles141_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Albedo from ambientCG Tiles141. Asset page: https://ambientcg.com/a/Tiles141. Use: indoor facility / corridor floor tiles."
+    },
+    {
+      "file": "textures/Tiles/Tiles_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=Tiles141_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL normal map for Tiles141."
+    },
+    {
+      "file": "textures/Tiles/Tiles_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=Tiles141_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for Tiles141."
+    },
+
+    {
+      "file": "textures/Wood/Wood_Color.jpg",
+      "source": "https://ambientcg.com/get?file=Wood099_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Albedo from ambientCG Wood099. Asset page: https://ambientcg.com/a/Wood099. Use: crates, planks, wooden barricades."
+    },
+    {
+      "file": "textures/Wood/Wood_NormalGL.jpg",
+      "source": "https://ambientcg.com/get?file=Wood099_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "OpenGL normal map for Wood099."
+    },
+    {
+      "file": "textures/Wood/Wood_Roughness.jpg",
+      "source": "https://ambientcg.com/get?file=Wood099_1K-JPG.zip",
+      "site": "ambientCG",
+      "license": "CC0 1.0",
+      "author": "ambientCG (Lennart Demes)",
+      "notes": "Roughness map for Wood099."
+    },
+
+    {
+      "file": "models/blaster-kit/",
+      "source": "https://kenney.nl/download/6173736574732f626c61737465722d6b6974/ (signed link from https://kenney.nl/assets/blaster-kit, package kenney_blaster-kit_2.1.zip)",
+      "site": "Kenney",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "notes": "Blaster Kit 2.1. 40 GLB weapons/attachments/props under 'Models/GLB format/' + shared Textures/colormap.png + License.txt. Use: FPS weapon models (blaster-a..r), grenades, scopes, crates, shooting targets."
+    },
+    {
+      "file": "models/space-station-kit/",
+      "source": "https://kenney.nl/download/6173736574732f73706163652d73746174696f6e2d6b6974/ (signed link from https://kenney.nl/assets/space-station-kit, package kenney_space-station-kit_1.0.zip)",
+      "site": "Kenney",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "notes": "Space Station Kit 1.0. 97 GLB modular corridor/room pieces under 'Models/GLB format/' + Textures/colormap.png + License.txt. Use: sci-fi interior level blockout (floors, walls, doors, stairs, pipes, consoles)."
+    },
+    {
+      "file": "models/survival-kit/",
+      "source": "https://kenney.nl/download/6173736574732f737572766976616c2d6b6974/ (signed link from https://kenney.nl/assets/survival-kit, package kenney_survival-kit_2.0.zip)",
+      "site": "Kenney",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "notes": "Survival Kit 2.0. 80 GLB props under 'Models/GLB format/' + Textures/colormap.png + License.txt. Use: outdoor snow-camp set dressing (crates, barrels, tents, rocks, trees, fences, metal panels)."
+    }
+  ]
+}
