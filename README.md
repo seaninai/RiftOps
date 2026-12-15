@@ -1,58 +1,125 @@
-# Rift Ops · 裂隙行动 1.0
+# Rift Ops · 裂隙行动
 
-单人 3D 竞技场 FPS。用 Unreal Engine 5.6 和 C++ 实现，目标平台为 Windows x64。雪山科研站、机甲和三款虚构装备在运行时生成。游戏通过原生视口读取鼠标，不依赖浏览器。当前 HUD 使用英文。
+原创单人 3D 第一人称射击游戏。当前主版本是 **Godot 4.8 原生实现**，v1.1.0 起以 Godot 为开发主线。
 
-**v1.0.0 是源码发布。** 对局逻辑已在 Windows 用 g++ 独立编译测试，也通过了 [Linux 回归测试](https://github.com/seaninai/RiftOps/actions/runs/49484785384)。没有随附 EXE。尚未在 UE 5.6 编译、打包或实机验收，首次构建可能需要修正引擎接口。没有可信的 UE 帧率数据。
+上一版 v1.0.0 是 Unreal Engine 5.6 C++ 源码版，保留在独立分支 `codex/ue5-1.0`，历史与标签不动。
 
-[构建与验收](Docs/Verification.md) · [Agent 交接](AGENTS.md) · [版本说明](CHANGELOG.md) · [源码许可](LICENSE)
+## 快速开始
 
-## 从克隆到启动
+**直接游玩**：解压 Release 压缩包，双击 `RiftOps.exe`。无需安装任何运行时。
 
-1. 用 Epic Games Launcher 安装 **UE 5.6.x**，保留 Windows 目标平台与引擎默认内容。参考 [Epic 安装说明](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine)。
-2. 安装 Visual Studio 2022 17.14，选择“使用 C++ 的游戏开发”、MSVC v143 和 Windows SDK。详见 [Epic 的 5.6 工具链说明](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.6)。
-3. 在 PowerShell 中执行以下命令。若使用默认安装路径，可省略设置 UE_ROOT 的一行。
+**从源码运行**：安装 [Godot 4.8](https://godotengine.org/download)，或用命令行：
 
-~~~powershell
-git clone https://github.com/seaninai/RiftOps.git
-cd RiftOps
-$env:UE_ROOT = 'D:\Epic Games\UE_5.6'
-.\Scripts\UE.ps1 Check
-.\Scripts\UE.ps1 Run
-~~~
+```bash
+cd Godot
+godot --path . --resolution 1920x1080
+```
 
-`Run` 会先调用 UnrealBuildTool 构建 RiftOpsEditor，再以独立游戏窗口打开。第一次启动需要编译着色器。编辑器用户可在 Build 成功后双击 `RiftOps.uproject`，选择 Standalone Game。编辑器中未按 Play 时空场景是预期行为，场景由 C++ 构建。打包命令为 `.\Scripts\UE.ps1 Package`，目标目录为 `Dist/`，保留整个输出目录。
+也可以直接用 Godot 编辑器打开 `Godot/project.godot` 后按 F5。
 
-## 第一局
-
-左右方向键选模式，上下方向键选初始装备，Enter 开始。初次建议选 Elimination 和 VX。红、黄、橙色机甲分别对应普通、迅捷和重型。受伤后避开交火约 3 秒开始恢复，击毁机甲也能回复生命。间隔小于 2.6 秒的连续击毁会累积，每三次额外回血并刷新震荡波。
-
-| 模式 | 目标 |
-| --- | --- |
-| Elimination | 120 秒内击毁 25 台机甲 |
-| Zone Control | 150 秒内在目标区累计停留 35 秒，区域每 25 秒轮换 |
-| Survival | 五波依次出现 5、6、7、8、9 台，波次之间补满生命和弹药 |
+## 操作
 
 | 键位 | 动作 |
 | --- | --- |
-| WASD、左 Shift、空格、C | 移动、冲刺、跳跃、滑铲 |
-| 鼠标左键、右键、R | 开火、瞄准、换弹 |
-| 1 / 2 / 3 或滚轮 | VX 脉冲、KR 散射、SR 精确 |
-| Q | 震荡波，冷却 16 秒 |
-| V、加减键 | 恢复平视、调整灵敏度 |
-| P 或 Esc | 暂停或继续。编辑器内优先用 P，Esc 可能退出 PIE |
-| 暂停中按 M、结算后按 Enter | 返回大厅、重新开局 |
+| W A S D | 移动 |
+| 左 Shift | 冲刺 |
+| 空格 | 跳跃（松开可缩短跳跃高度） |
+| C | 高速移动时滑铲，静止时切换蹲伏 |
+| Ctrl | 按住蹲伏 |
+| 鼠标左键 | 开火 |
+| 鼠标右键 | 瞄准 |
+| R | 换弹 |
+| 1 / 2 / 3 | VX-9 / KR-7 / SR-4 |
+| 鼠标滚轮 | 循环切枪 |
+| Q | 震荡波（半径 11 m，冷却 16 秒） |
+| V | 恢复平视（把俯仰角归零） |
+| Esc 或 P | 暂停 |
+| F3 | 调试信息（帧率、绘制调用、图元数） |
+| F11 | 切换全屏 |
 
-## 只改玩法时
+## 游戏模式
 
-无需安装 UE。Windows 安装 g++ 后运行 `.\Scripts\Test.ps1`。Linux 或 macOS 在仓库根执行以下命令。
+| 模式 | 目标 | 时限 |
+| --- | --- | --- |
+| 限时歼灭 | 击毁 22 台机甲 | 120 秒 |
+| 轮换占点 | 在青色信标内累计坚守 42 秒，据点每 22 秒轮换 | 170 秒 |
+| 波次生存 | 抵御 5 波，共 45 台 | 无时限 |
+| 靶场训练 | 自由练习，无失败条件 | 无时限 |
 
-~~~sh
-g++ -std=c++11 -Wall -Wextra -Werror -ISource/RiftOps Source/RiftOps/RiftSim.cpp Tests/SimTests.cpp -o /tmp/RiftTests
-/tmp/RiftTests
-~~~
+## 三种装备
 
-[自动测试](.github/workflows/simulation.yml) 在 Linux 上同时启用地址与未定义行为检查。测试会布置敌人位置以验证命中和通关，不能据此判断真人难度、视觉质量或游戏帧率。
+三种武器的手感刻意做得不同，不只是数值差异：
 
-## 许可与贡献
+| 装备 | 类型 | 特点 |
+| --- | --- | --- |
+| **VX-9 脉冲** | 自动步枪 | 620 RPM，后坐可控，中距离最稳。默认首选。 |
+| **KR-7 破片** | 战斗霰弹枪 | 一次 9 枚弹丸，贴脸两发清场，26 m 外伤害衰减到 18%。 |
+| **SR-4 穿刺** | 精密轨道步枪 | 52 RPM 单发，爆头必杀，可穿透两台机甲。瞄准时 FOV 收窄 44 度。 |
 
-本仓库原创代码及文档采用 MIT。Unreal Engine、引擎内置材质和网格由使用者另行安装，遵循 [Epic 的许可条款](https://www.unrealengine.com/eula/unreal)。仓库不包含引擎源码、商业游戏资产或其他项目的构建产物。贡献前请阅读 [AGENTS.md](AGENTS.md)，在 PR 中写明通过的命令、尚未覆盖的部分及画面证据。
+## 敌人
+
+| 敌人 | 血量 | 行为 |
+| --- | --- | --- |
+| 侦察机 | 74 | 高速突进，频繁侧翼包抄 |
+| 重装机 | 210 | 缓慢但厚甲，会蓄力冲锋撞击 |
+| 哨戒机 | 96 | 保持 26 m 距离，蓄力 0.86 秒后开枪 |
+
+所有敌人都用 `NavigationAgent3D` 在烘焙好的导航网格上寻路，且**开火瞬间会重新检查视线**，所以躲在掩体后不会被穿墙击中。
+
+## 鼠标输入
+
+WebGL 旧版的「轻推鼠标视角瞬间锁死到天空或地面」问题在 Godot 版里逐条处理：
+
+- 只用 `screen_relative`（不是 `relative`，后者会被视口缩放污染）。
+- 位移直接换算成角度，**不乘 delta time**。
+- 按轴过滤异常位移，而不是整段丢弃——横转不会因为纵向出现异常就被吃掉。
+- 捕获/释放/相机切换后有 120 ms 稳定窗口，吸收操作系统重新定位光标产生的假位移。
+- 俯仰角限制在 ±89°，只有俯仰受限，偏航不受限。
+- V 键恢复平视；失焦自动暂停且重新捕获不会跳变。
+
+这些行为有自动化断言覆盖，见 [TESTING.md](TESTING.md)。
+
+## 工程结构
+
+```
+Godot/
+  project.godot
+  scenes/Main.tscn
+  scripts/
+    autoload/   输入映射、配置、事件总线、程序化音频
+    core/       根状态机、对局总控
+    player/     视角、移动、第一人称视图模型
+    weapons/    武器数据、射击/弹药/换弹
+    enemies/    敌人基类 + 三种类型 + 训练靶
+    modes/      四种游戏模式
+    world/      关卡生成、材质库、天空与环境
+    hud/  ui/   抬头显示、主菜单、暂停、结算
+    fx/         对象池化特效
+    debug/      冒烟测试、性能实测、布局审计（发行版不含）
+  assets/external/   外部 CC0 素材与授权台账
+```
+
+架构细节与数据流见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+## 素材与许可
+
+代码与文档为 MIT。外部素材全部为 CC0，逐项来源见 [ASSETS.md](ASSETS.md) 与 `Godot/assets/external/LICENSE-INDEX.md`。
+
+未使用任何商业游戏的提取资源。所有音效在运行时由代码合成，不含第三方音频文件。
+
+## 文档
+
+- [AGENTS.md](AGENTS.md) — 接手任何 AI Agent 或开发者先读
+- [ARCHITECTURE.md](ARCHITECTURE.md) — 系统架构与数据流
+- [ROADMAP.md](ROADMAP.md) — 后续路线
+- [CHANGELOG.md](CHANGELOG.md) — 版本变更
+- [ASSETS.md](ASSETS.md) — 素材来源与授权
+- [TESTING.md](TESTING.md) — 测试方法与验收标准
+- [PERFORMANCE.md](PERFORMANCE.md) — 实测性能数据
+- [HANDOFF.md](HANDOFF.md) — 当前进度、已知问题、下一步
+- [Docs/Verification.md](Docs/Verification.md) — 历史 UE5 版的验收清单
+
+## 许可
+
+原创代码与文档：MIT，见 [LICENSE](LICENSE)。
+引擎本身需自行安装并遵循其许可条款。

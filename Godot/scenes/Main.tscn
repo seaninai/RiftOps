@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3 uid="uid://bqrs1riftops"]
+
+[ext_resource type="Script" path="res://scripts/core/root.gd" id="1_root"]
+[ext_resource type="Script" path="res://scripts/world/world_setup.gd" id="2_world"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_root")
+
+[node name="WorldSetup" type="Node3D" parent="."]
+script = ExtResource("2_world")

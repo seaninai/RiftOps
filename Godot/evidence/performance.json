@@ -1,0 +1,21 @@
+{
+  "avg_fps": 249.180750159557,
+  "avg_frame_ms": 4.01315109357233,
+  "draw_calls_peak": 859,
+  "driver": "1.4.351",
+  "duration_s": 60.000653,
+  "fps_cap": 0,
+  "frames": 14951,
+  "gpu": "NVIDIA GeForce RTX 3080",
+  "objects_peak": 1369,
+  "one_percent_low_fps": 142.462589324044,
+  "p95_frame_ms": 5.618,
+  "p99_frame_ms": 6.46,
+  "quality": "高",
+  "renderer": "forward_plus",
+  "resolution": "(1920.0, 1080.0)",
+  "scene": "Kestrel-9 · 限时歼灭 · 持续交火",
+  "vram_peak_mb": 392.3310546875,
+  "vsync": true,
+  "worst_frame_ms": 16.283
+}
