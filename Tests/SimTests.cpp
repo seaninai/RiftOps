@@ -29,6 +29,19 @@ static void controls(){
  s.step(.01f,in);
  assert(s.pitch>0&&s.pitch<.1f);
  in.level=true;s.step(.01f,in);assert(!s.pitch);
+ s.step(.1f,Input());s.step(.1f,Input());
+ for(int sign=-1;sign<=1;sign+=2){
+  in=Input();in.dy=sign*100.f;
+  for(int j=0;j<20;++j)s.step(.016f,in);
+  assert(s.pitch==sign*84.f);
+  in.dy=-sign*.2f;
+  s.step(.016f,in);
+  assert(std::fabs(sign*s.pitch-83.976f)<.001f);
+  float before=s.pitch,heading=s.yaw;
+  in.dx=25;in.dy=-sign*2000.f;
+  s.step(.016f,in);
+  assert(s.pitch==before&&std::fabs(s.yaw-heading-3.f)<.001f);
+ }
  s.phase=Paused;
  float t=s.time;
  s.step(.1f,in);assert(s.time==t&&!s.count);
